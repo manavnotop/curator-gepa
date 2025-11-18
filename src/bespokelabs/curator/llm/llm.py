@@ -14,6 +14,7 @@ from xxhash import xxh64
 from bespokelabs.curator.client import Client
 from bespokelabs.curator.constants import _CURATOR_DEFAULT_CACHE_DIR, _INTERNAL_PROMPT_KEY
 from bespokelabs.curator.db import MetadataDB
+from bespokelabs.curator.gepa.optimizer import EvolutionConfig, GEPAOptimizer
 from bespokelabs.curator.llm.prompt_formatter import PromptFormatter
 from bespokelabs.curator.log import add_file_handler, logger
 from bespokelabs.curator.request_processor._factory import _RequestProcessorFactory
@@ -68,6 +69,33 @@ class LLM:
         elif isinstance(response, BaseModel):
             return response.model_dump()
         return response
+
+    def evolve_prompts(
+        self, dataset: Iterable | None = None, expected_outputs: Optional[list] = None, config: EvolutionConfig = None, generations: Optional[int] = None
+    ):
+        """Evolve prompts using GEPA (Genetic Evolution for Prompt Alchemy).
+
+        Args:
+            dataset: Input dataset to evaluate prompts on
+            expected_outputs: Expected outputs for evaluation (optional)
+            config: Evolution configuration parameters (optional)
+            generations: Number of generations to evolve (optional, overrides config)
+
+        Returns:
+            LLM instance with the best evolved prompt function
+        """
+        # Create GEPA optimizer with this LLM instance
+        optimizer = GEPAOptimizer(base_llm=self, config=config)
+
+        # Convert iterable to list if necessary
+        if dataset is not None:
+            if not isinstance(dataset, list):
+                dataset = list(dataset)
+
+        # Evolve the prompts
+        evolved_llm = optimizer.evolve_prompts(dataset=dataset or [], expected_outputs=expected_outputs, generations=generations)
+
+        return evolved_llm
 
     def __init__(
         self,
